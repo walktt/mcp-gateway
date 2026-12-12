@@ -1,0 +1,31 @@
+# Список MCP-серверов за шлюзом. Новый сервер: добавить блок, закоммитить, перезапустить шлюз.
+#
+# name        только латиница, цифры и дефис; станет префиксом инструментов (name_tool)
+# url         адрес MCP-сервера (Streamable HTTP)
+# auth        none   - без токена
+#             user   - у каждого пользователя свой токен (спросит клиент)
+#             shared - общий токен из переменной окружения шлюза (поле token_env)
+# token_help  для auth: user - где пользователю взять токен
+servers:
+  vkusvill:
+    description: "ВкусВилл: поиск товаров и ссылки на корзину"
+    url: https://mcp.vkusvill.ru/mcp
+    auth: none
+
+  deepwiki:
+    description: "DeepWiki: документация публичных GitHub-репозиториев"
+    url: https://mcp.deepwiki.com/mcp
+    auth: none
+
+  # Примеры на будущее:
+  # omd:
+  #   description: "OpenMetadata"
+  #   url: http://openmetadata.local:8585/mcp
+  #   auth: user
+  #   token_help: "OpenMetadata -> профиль -> Access Token"
+  #
+  # internal:
+  #   description: "Внутренний сервис"
+  #   url: http://internal.local/mcp
+  #   auth: shared
+  #   token_env: INTERNAL_MCP_TOKEN

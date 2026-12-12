@@ -1,0 +1,123 @@
+"""MCP-шлюз: один MCP-сервер, который проксирует запросы в серверы из servers.yaml."""
+
+import argparse
+import os
+import re
+from pathlib import Path
+
+import yaml
+from fastmcp import FastMCP
+from fastmcp.client.transports import StreamableHttpTransport
+from fastmcp.server.dependencies import get_http_headers
+from fastmcp.server.providers.proxy import ProxyClient, ProxyProvider
+from starlette.responses import JSONResponse
+
+# Клиент перечисляет в этом заголовке серверы, которые выбрал пользователь.
+ENABLED_HEADER = "x-enabled-servers"
+DEFAULT_CONFIG = Path(__file__).with_name("servers.yaml")
+
+
+def token_header(name: str) -> str:
+    """Имя заголовка, в котором пользователь передаёт свой токен для сервера."""
+    return f"x-{name}-token"
+
+
+def load_servers(path: Path) -> dict:
+    servers = yaml.safe_load(path.read_text(encoding="utf-8"))["servers"]
+    for name, cfg in servers.items():
+        if not re.fullmatch(r"[a-z0-9-]+", name):
+            raise ValueError(f"{name}: в имени сервера допустимы только a-z, 0-9 и дефис")
+        if cfg.get("auth") not in ("none", "user", "shared"):
+            raise ValueError(f"{name}: auth должен быть none, user или shared")
+        if cfg["auth"] == "shared" and not cfg.get("token_env"):
+            raise ValueError(f"{name}: для auth: shared нужен token_env")
+    return servers
+
+
+class Backend(ProxyProvider):
+    """Один сервер за шлюзом."""
+
+    def __init__(self, name: str, cfg: dict):
+        self.name = name
+        self.cfg = cfg
+        # Кеш выключен: он общий для всех пользователей, а списки у них разные.
+        super().__init__(self._client, cache_ttl=0)
+
+    def _token(self) -> str | None:
+        if self.cfg["auth"] == "user":
+            return get_http_headers().get(token_header(self.name))
+        if self.cfg["auth"] == "shared":
+            return os.environ.get(self.cfg["token_env"])
+        return None
+
+    def _allowed(self) -> bool:
+        enabled = get_http_headers().get(ENABLED_HEADER)
+        if enabled is not None and self.name not in enabled.split(","):
+            return False
+        # Без токена к закрытому серверу не обращаемся.
+        return self.cfg["auth"] == "none" or bool(self._token())
+
+    def _client(self) -> ProxyClient:
+        token = self._token()
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        transport = StreamableHttpTransport(self.cfg["url"], headers=headers)
+        # Входящие заголовки (там токены других серверов) дальше не пересылаются.
+        return ProxyClient(transport, forward_incoming_headers=False)
+
+    async def _list_tools(self):
+        return await super()._list_tools() if self._allowed() else []
+
+    async def _list_resources(self):
+        return await super()._list_resources() if self._allowed() else []
+
+    async def _list_resource_templates(self):
+        return await super()._list_resource_templates() if self._allowed() else []
+
+    async def _list_prompts(self):
+        return await super()._list_prompts() if self._allowed() else []
+
+
+def build_gateway(servers: dict) -> FastMCP:
+    mcp = FastMCP("mcp-gateway")
+    for name, cfg in servers.items():
+        mcp.add_provider(Backend(name, cfg), namespace=name)
+
+    @mcp.custom_route("/manifest", methods=["GET"])
+    async def manifest(request):
+        # Только то, что нужно клиенту. Адреса и токены серверов не отдаются.
+        return JSONResponse(
+            {
+                "servers": [
+                    {
+                        "name": name,
+                        "description": cfg.get("description", ""),
+                        "auth": cfg["auth"],
+                        "token_help": cfg.get("token_help", ""),
+                    }
+                    for name, cfg in servers.items()
+                ]
+            }
+        )
+
+    return mcp
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="MCP-шлюз")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+
+    servers = load_servers(args.config)
+    for name, cfg in servers.items():
+        if cfg["auth"] == "shared" and not os.environ.get(cfg["token_env"]):
+            print(f"ВНИМАНИЕ: не задана {cfg['token_env']}, сервер {name} недоступен")
+
+    build_gateway(servers).run(
+        transport="http", host=args.host, port=args.port, stateless_http=True
+    )
+
+
+if __name__ == "__main__":
+    main()
