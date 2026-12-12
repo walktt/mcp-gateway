@@ -29,3 +29,16 @@ servers:
   #   url: http://internal.local/mcp
   #   auth: shared
   #   token_env: INTERNAL_MCP_TOKEN
+
+# Skills из git-репозиториев (подробности: docs/SKILLS.md)
+skills:
+  interval: 300        # как часто проверять обновления, секунд
+  repos: []
+  # repos:
+  #   - name: data     # латиница, цифры, дефис
+  #     url: https://gitlab.company.local/data/skills.git
+  #     branch: main
+  #     path: skills   # папка со skills внутри репозитория
+  #     username: gitlab+deploy-token-1
+  #     token_env: DATA_SKILLS_TOKEN   # deploy token с правом read_repository
+  #     max_mb: 100

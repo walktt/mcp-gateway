@@ -1,39 +1,40 @@
 # mcp-gateway
 
-Один MCP-шлюз перед многими MCP-серверами и клиент `company-mcp`, который подключает к нему
-Claude Code, Codex и Cursor.
+Один шлюз для MCP-серверов и skills. Клиент `company-mcp` подключает к нему Claude Code, Codex и Cursor.
 
 ```
-Агент ── stdio ──> company-mcp bridge ── HTTP + токены ──> шлюз ──> MCP-серверы
-                        │                                   │
-              ~/.company-mcp/config.yaml           gateway/servers.yaml
+Агент ── stdio ──> company-mcp bridge ── HTTP ──> шлюз ──> MCP-серверы
+                                                   └────── git-репозитории skills
 ```
 
-## Быстрый старт (Windows, Python 3.10+)
+Нужно: Python 3.11+, git.
 
-1. В первом окне PowerShell запустите шлюз:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\start-gateway.ps1
-   ```
-2. Во втором окне установите и настройте клиента:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install.ps1
-   ```
-   На вопрос об адресе нажмите Enter.
-3. Перезапустите агентов и попросите, например: «Найди во ВкусВилле кефир».
+## Запуск (PowerShell, из папки проекта)
 
-Шлюз должен работать, пока вы пользуетесь агентами.
+Окно 1, шлюз:
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install .\gateway
+.venv\Scripts\python gateway\gateway.py
+```
 
-## Новый MCP-сервер
+Окно 2, клиент:
+```powershell
+python -m venv $HOME\.company-mcp\venv
+& $HOME\.company-mcp\venv\Scripts\pip install .\client
+& $HOME\.company-mcp\venv\Scripts\company-mcp setup
+```
 
-Добавьте блок в `gateway/servers.yaml`, закоммитьте, перезапустите шлюз и агентов.
-Если у сервера личный токен, выполните `company-mcp setup` (как вызвать команду: docs/INSTALL.md).
+То же скриптами: `start-gateway.ps1`, `install.ps1`.
 
-## Документация
+## Задачи
 
-- [docs/INSTALL.md](docs/INSTALL.md) - установка клиента: вручную и из Nexus
-- [docs/CONNECT.md](docs/CONNECT.md) - токены и подключение агентов
-- [docs/SKILLS_PLAN.md](docs/SKILLS_PLAN.md) - план Skills over MCP (ещё не реализовано)
+| Задача | Где |
+|---|---|
+| добавить MCP-сервер | `gateway/servers.yaml`, перезапустить шлюз |
+| добавить репозиторий skills | [docs/SKILLS.md](docs/SKILLS.md) |
+| установить или обновить клиента | [docs/INSTALL.md](docs/INSTALL.md) |
+| токены и ручное подключение | [docs/CONNECT.md](docs/CONNECT.md) |
 
 ## Тесты
 
@@ -42,10 +43,8 @@ Claude Code, Codex и Cursor.
 .venv\Scripts\python -m pytest tests
 ```
 
-Тесты поднимают локальные тестовые серверы, интернет им не нужен.
-
 ## Ограничения
 
-- У шлюза нет собственного входа. Он слушает только `127.0.0.1`; не открывайте его в сеть без авторизации.
+- У шлюза нет входа: не открывайте его дальше `127.0.0.1`.
 - Токены пользователя лежат в `~/.company-mcp/config.yaml` открытым текстом.
-- Шлюз проксирует только серверы с Streamable HTTP, не stdio.
+- Проксируются только MCP-серверы со Streamable HTTP.

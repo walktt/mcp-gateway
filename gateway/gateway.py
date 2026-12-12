@@ -1,6 +1,7 @@
 """MCP-шлюз: один MCP-сервер, который проксирует запросы в серверы из servers.yaml."""
 
 import argparse
+import logging
 import os
 import re
 from pathlib import Path
@@ -12,9 +13,12 @@ from fastmcp.server.dependencies import get_http_headers
 from fastmcp.server.providers.proxy import ProxyClient, ProxyProvider
 from starlette.responses import JSONResponse
 
+from skills_store import SkillStore, StoreProvider
+
 # Клиент перечисляет в этом заголовке серверы, которые выбрал пользователь.
 ENABLED_HEADER = "x-enabled-servers"
 DEFAULT_CONFIG = Path(__file__).with_name("servers.yaml")
+DEFAULT_DATA_DIR = Path.home() / ".mcp-gateway" / "skills"
 
 
 def token_header(name: str) -> str:
@@ -77,10 +81,13 @@ class Backend(ProxyProvider):
         return await super()._list_prompts() if self._allowed() else []
 
 
-def build_gateway(servers: dict) -> FastMCP:
+def build_gateway(servers: dict, store: SkillStore | None = None) -> FastMCP:
     mcp = FastMCP("mcp-gateway")
     for name, cfg in servers.items():
         mcp.add_provider(Backend(name, cfg), namespace=name)
+
+    if store:
+        mcp.add_provider(StoreProvider(store))
 
     @mcp.custom_route("/manifest", methods=["GET"])
     async def manifest(request):
@@ -95,7 +102,8 @@ def build_gateway(servers: dict) -> FastMCP:
                         "token_help": cfg.get("token_help", ""),
                     }
                     for name, cfg in servers.items()
-                ]
+                ],
+                "skills": store.manifest() if store else {"complete": True, "items": []},
             }
         )
 
@@ -107,6 +115,7 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     args = parser.parse_args()
 
     servers = load_servers(args.config)
@@ -114,7 +123,12 @@ def main() -> None:
         if cfg["auth"] == "shared" and not os.environ.get(cfg["token_env"]):
             print(f"ВНИМАНИЕ: не задана {cfg['token_env']}, сервер {name} недоступен")
 
-    build_gateway(servers).run(
+    logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
+    config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
+    store = SkillStore(config.get("skills") or {}, args.data_dir)
+    store.start()
+
+    build_gateway(servers, store).run(
         transport="http", host=args.host, port=args.port, stateless_http=True
     )
 

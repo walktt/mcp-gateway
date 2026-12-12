@@ -36,10 +36,19 @@ def normalize_url(url: str) -> str:
     return url if "://" in url else f"http://{url}"
 
 
-def fetch_manifest(gateway_url: str) -> list[dict]:
+def _get_manifest(gateway_url: str) -> dict:
     response = httpx.get(f"{gateway_url}/manifest", timeout=10)
     response.raise_for_status()
-    return response.json()["servers"]
+    return response.json()
+
+
+def fetch_manifest(gateway_url: str) -> list[dict]:
+    return _get_manifest(gateway_url)["servers"]
+
+
+def fetch_skills(gateway_url: str) -> dict | None:
+    """None - шлюз старой версии, без skills."""
+    return _get_manifest(gateway_url).get("skills")
 
 
 def state(server: dict, entry: dict | None) -> str:

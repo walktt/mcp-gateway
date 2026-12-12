@@ -8,7 +8,7 @@ import httpx
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 
-from company_mcp import agents
+from company_mcp import agents, skills_sync
 from company_mcp import config as cfg
 
 
@@ -57,6 +57,7 @@ def setup(args) -> None:
 
     print("Подключаю агентов:")
     agents.connect_all()
+    sync(args)
     print("Проверка:")
     check(args)
     print("Готово. Перезапустите агентов.")
@@ -93,6 +94,22 @@ def check(args) -> None:
             except Exception as error:
                 text = f"ОШИБКА: {error}"
         print(f"  {name}: {text}")
+    print("Skills:")
+    for line in skills_sync.status(config):
+        print(f"  {line}")
+
+
+def sync(args) -> None:
+    config = cfg.load()
+    if not config["gateway_url"]:
+        raise SystemExit("Сначала выполните: company-mcp setup")
+    print("Skills:")
+    try:
+        messages = skills_sync.sync(config)
+    except Exception as error:
+        messages = [f"ОШИБКА: {error}"]
+    for message in messages or ["изменений нет"]:
+        print(f"  {message}")
 
 
 def set_enabled(name: str, enabled: bool) -> None:
@@ -124,6 +141,7 @@ def main() -> None:
     for command, text in (("enable", "включить"), ("disable", "отключить")):
         sub = commands.add_parser(command, help=f"{text} сервер")
         sub.add_argument("server")
+    commands.add_parser("sync", help="обновить skills")
     commands.add_parser("bridge", help="запускается агентом")
 
     args = parser.parse_args()
@@ -131,6 +149,8 @@ def main() -> None:
         setup(args)
     elif args.command == "check":
         check(args)
+    elif args.command == "sync":
+        sync(args)
     elif args.command in ("enable", "disable"):
         set_enabled(args.server, args.command == "enable")
     else:

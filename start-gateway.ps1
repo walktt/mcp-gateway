@@ -5,7 +5,7 @@ $python = Join-Path $venv "Scripts\python.exe"
 
 if (-not (Test-Path $python)) {
     python -m venv $venv
-    if ($LASTEXITCODE -ne 0) { throw "Не удалось создать окружение. Нужен Python 3.10+" }
+    if ($LASTEXITCODE -ne 0) { throw "Не удалось создать окружение. Нужен Python 3.11+" }
 }
 & $python -m pip install --quiet --disable-pip-version-check (Join-Path $PSScriptRoot "gateway")
 if ($LASTEXITCODE -ne 0) { throw "pip install не выполнен" }

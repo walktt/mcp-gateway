@@ -5,6 +5,7 @@ from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.server.providers.proxy import FastMCPProxy, ProxyClient
 
 from company_mcp import config as cfg
+from company_mcp import skills_sync
 
 
 def build_bridge() -> FastMCP:
@@ -41,10 +42,14 @@ def build_bridge() -> FastMCP:
         transport = StreamableHttpTransport(
             f"{config['gateway_url']}/mcp", headers=headers
         )
-        return ProxyClient(transport, forward_incoming_headers=False)
+        # mode="auto": в старом режиме протокола skills не пересылаются.
+        return ProxyClient(transport, forward_incoming_headers=False, mode="auto")
 
     bridge = FastMCPProxy(
-        client_factory=client_factory, name="company", instructions=problem or None
+        client_factory=client_factory,
+        name="company",
+        instructions=problem or None,
+        skills=True,
     )
 
     if problem:
@@ -59,4 +64,6 @@ def build_bridge() -> FastMCP:
 
 def run() -> None:
     # stdout занят протоколом MCP, поэтому без баннера.
-    build_bridge().run(show_banner=False)
+    bridge = build_bridge()
+    skills_sync.start_background()
+    bridge.run(show_banner=False)
