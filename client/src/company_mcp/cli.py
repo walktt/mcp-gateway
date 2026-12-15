@@ -31,6 +31,11 @@ def ask_server(server: dict) -> dict:
     return {"enabled": answer not in ("n", "no", "н", "нет")}
 
 
+def connect_agents(config: dict) -> None:
+    print("Настраиваю агентов:")
+    agents.connect_all(f"{config['gateway_url']}/mcp", cfg.headers_for(config))
+
+
 def setup(args) -> None:
     config = cfg.load()
     current = config["gateway_url"] or "http://127.0.0.1:8000"
@@ -55,18 +60,17 @@ def setup(args) -> None:
             config["servers"][server["name"]] = ask_server(server)
     cfg.save(config)
 
-    print("Подключаю агентов:")
-    agents.connect_all()
+    connect_agents(config)
     sync(args)
     print("Проверка:")
     check(args)
     print("Готово. Перезапустите агентов.")
 
 
-async def count_tools(config: dict, name: str) -> int:
-    transport = StreamableHttpTransport(
-        f"{config['gateway_url']}/mcp", headers=cfg.headers_for([name], config)
-    )
+async def count_tools(config: dict, name: str, others: list[str]) -> int:
+    headers = cfg.headers_for(config)
+    headers["X-Disabled-Servers"] = ",".join(others)  # проверяем только один сервер
+    transport = StreamableHttpTransport(f"{config['gateway_url']}/mcp", headers=headers)
     async with Client(transport, timeout=30) as client:
         tools = await client.list_tools()
     return sum(tool.name.startswith(f"{name}_") for tool in tools)
@@ -85,7 +89,8 @@ def check(args) -> None:
             text = "отключён" if status == "disabled" else "новый, нужен токен (setup)"
         else:
             try:
-                count = asyncio.run(count_tools(config, name))
+                others = [s["name"] for s in manifest if s["name"] != name]
+                count = asyncio.run(count_tools(config, name, others))
                 text = (
                     f"ok, инструментов: {count}"
                     if count
@@ -127,6 +132,7 @@ def set_enabled(name: str, enabled: bool) -> None:
         entry = ask_server(server)
     config["servers"][name] = entry
     cfg.save(config)
+    connect_agents(config)
     state = "включён" if entry["enabled"] else "отключён"
     print(f"{name}: {state}. Перезапустите агентов.")
 
@@ -142,7 +148,6 @@ def main() -> None:
         sub = commands.add_parser(command, help=f"{text} сервер")
         sub.add_argument("server")
     commands.add_parser("sync", help="обновить skills")
-    commands.add_parser("bridge", help="запускается агентом")
 
     args = parser.parse_args()
     if args.command == "setup":
@@ -151,9 +156,5 @@ def main() -> None:
         check(args)
     elif args.command == "sync":
         sync(args)
-    elif args.command in ("enable", "disable"):
-        set_enabled(args.server, args.command == "enable")
     else:
-        from company_mcp.bridge import run
-
-        run()
+        set_enabled(args.server, args.command == "enable")

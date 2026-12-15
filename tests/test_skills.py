@@ -13,9 +13,8 @@ from urllib.parse import urlsplit
 import pytest
 from fastmcp import Client
 from fastmcp.skills import SkillsClientExtension
-from fastmcp.client.transports import StreamableHttpTransport
 
-from test_e2e import bridge_transport, save_config, serve  # добавляет пути импорта
+from test_e2e import serve  # добавляет пути импорта
 
 from company_mcp import config as cfg  # noqa: E402
 from company_mcp import skills_sync  # noqa: E402
@@ -150,16 +149,11 @@ def test_removed_repo_is_deleted_but_foreign_folder_is_not(tmp_path, repos):
     assert not (tmp_path / "data" / "b").exists() and (tmp_path / "data" / "mine").exists()
 
 
-def test_bridge_forwards_skills(tmp_path, repos, monkeypatch):
-    url = serve(build_gateway({}, make_store(tmp_path, repos[0].config("a"))))
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
-    save_config(tmp_path / "cfg", url, {}, monkeypatch)
+def test_gateway_serves_skills_over_http(tmp_path, repos):
+    url = serve(build_gateway({}, make_store(tmp_path, repos[0].config("a")))) + "/mcp"
 
     async def read():
-        async with Client(
-            bridge_transport(tmp_path / "cfg"), extensions=[SkillsClientExtension()]
-        ) as client:
+        async with Client(url, extensions=[SkillsClientExtension()]) as client:
             names = [s.frontmatter.name for s in await client.list_skills()]
             skill = await client.read_skill("skill://review/SKILL.md")
             return names, skill.files["SKILL.md"].decode()

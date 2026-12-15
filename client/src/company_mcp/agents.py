@@ -1,9 +1,8 @@
-"""Добавляет запись "company" в настройки Claude Code, Codex и Cursor."""
+"""Записывает шлюз в настройки Claude Code, Codex и Cursor (запись "company")."""
 
 import json
+import os
 import shutil
-import subprocess
-import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -12,76 +11,72 @@ import tomlkit
 ENTRY = "company"
 
 
-def bridge_command() -> list[str]:
-    # Полный путь к Python из окружения клиента, поэтому PATH настраивать не нужно.
-    return [sys.executable, "-m", "company_mcp", "bridge"]
-
-
-def backup(path: Path) -> None:
+def save(path: Path, text: str) -> None:
+    """Пишет файл, только если он изменился. Старая версия сохраняется рядом."""
     if path.exists():
+        if path.read_text(encoding="utf-8-sig") == text:
+            return
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         shutil.copy2(path, path.with_name(f"{path.name}.bak-{stamp}"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.tmp")
+    # В файле токены, поэтому доступ только владельцу.
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as file:
+        file.write(text)
+    os.replace(tmp, path)
 
 
-def add_to_codex(path: Path) -> None:
+def add_to_codex(path: Path, url: str, headers: dict) -> None:
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     doc = tomlkit.parse(text)  # tomlkit сохраняет комментарии и порядок
     if "mcp_servers" not in doc:
         doc["mcp_servers"] = tomlkit.table(is_super_table=True)
-    command = bridge_command()
     entry = tomlkit.table()
-    entry["command"] = command[0]
-    entry["args"] = command[1:]
-    entry["startup_timeout_sec"] = 60
+    entry["url"] = url
+    if headers:
+        table = tomlkit.inline_table()
+        table.update(headers)
+        entry["http_headers"] = table
     doc["mcp_servers"][ENTRY] = entry
-    backup(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(tomlkit.dumps(doc), encoding="utf-8")
+    save(path, tomlkit.dumps(doc))
 
 
-def add_to_cursor(path: Path) -> None:
+def add_to_json(path: Path, entry: dict) -> None:
     text = path.read_text(encoding="utf-8-sig") if path.exists() else ""
     data = json.loads(text) if text.strip() else {}
-    command = bridge_command()
-    data.setdefault("mcpServers", {})[ENTRY] = {
-        "command": command[0],
-        "args": command[1:],
-    }
-    backup(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    data.setdefault("mcpServers", {})[ENTRY] = entry
+    save(path, json.dumps(data, indent=2, ensure_ascii=False))
 
 
-def add_to_claude(executable: str) -> None:
-    backup(Path.home() / ".claude.json")
-    # Если записи ещё нет, remove завершится с ошибкой, это нормально.
-    subprocess.run(
-        [executable, "mcp", "remove", "--scope", "user", ENTRY], capture_output=True
-    )
-    subprocess.run(
-        [executable, "mcp", "add", "--scope", "user", ENTRY, "--", *bridge_command()],
-        check=True,
-        capture_output=True,
-    )
+def add_to_cursor(path: Path, url: str, headers: dict) -> None:
+    add_to_json(path, {"url": url, "headers": headers})
 
 
-def connect_all() -> None:
+def add_to_claude(path: Path, url: str, headers: dict) -> None:
+    add_to_json(path, {"type": "http", "url": url, "headers": headers})
+
+
+def claude_config() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home()) / ".claude.json"
+
+
+def connect_all(url: str, headers: dict) -> None:
     home = Path.home()
     found = []
-
-    claude = shutil.which("claude")
-    if claude:
-        found.append(("Claude Code", lambda: add_to_claude(claude)))
+    if shutil.which("claude") or claude_config().is_file():
+        found.append(("Claude Code", add_to_claude, claude_config()))
     if shutil.which("codex") or (home / ".codex").is_dir():
-        found.append(("Codex", lambda: add_to_codex(home / ".codex" / "config.toml")))
+        found.append(("Codex", add_to_codex, home / ".codex" / "config.toml"))
     if shutil.which("cursor") or (home / ".cursor").is_dir():
-        found.append(("Cursor", lambda: add_to_cursor(home / ".cursor" / "mcp.json")))
+        found.append(("Cursor", add_to_cursor, home / ".cursor" / "mcp.json"))
 
     if not found:
         print("Агенты не найдены. Подключите вручную по docs/CONNECT.md")
-    for title, connect in found:
+    for title, add, path in found:
         try:
-            connect()
-            print(f"  {title}: подключён")
+            add(path, url, headers)
+            print(f"  {title}: настроен ({path})")
         except Exception as error:  # один агент не должен мешать остальным
-            print(f"  {title}: не удалось ({error}). См. docs/CONNECT.md")
+            # Текст ошибки не печатаем: в нём может оказаться содержимое файла с токенами.
+            print(f"  {title}: не удалось ({type(error).__name__}). См. docs/CONNECT.md")

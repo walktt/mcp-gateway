@@ -63,7 +63,7 @@ def state(server: dict, entry: dict | None) -> str:
 
 
 def active_servers(manifest: list[dict], config: dict) -> list[str]:
-    """Какие серверы показывать агенту. Новые серверы без личного токена включаются сами."""
+    """Серверы, доступные пользователю. Новые без личного токена включаются сами."""
     result = []
     for server in manifest:
         status = state(server, config["servers"].get(server["name"]))
@@ -72,11 +72,13 @@ def active_servers(manifest: list[dict], config: dict) -> list[str]:
     return result
 
 
-def headers_for(names: list[str], config: dict) -> dict[str, str]:
-    """Заголовки запроса к шлюзу: выбранные серверы и токены только для них."""
-    headers = {"X-Enabled-Servers": ",".join(names)}
-    for name in names:
-        token = config["servers"].get(name, {}).get("token")
-        if token:
-            headers[f"X-{name}-Token"] = token
+def headers_for(config: dict) -> dict[str, str]:
+    """Заголовки для шлюза: отказы и токены включённых серверов."""
+    headers = {}
+    disabled = [n for n, e in config["servers"].items() if not e.get("enabled")]
+    if disabled:
+        headers["X-Disabled-Servers"] = ",".join(disabled)
+    for name, entry in config["servers"].items():
+        if entry.get("enabled") and entry.get("token"):
+            headers[f"X-{name}-Token"] = entry["token"]
     return headers

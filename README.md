@@ -1,10 +1,10 @@
 # mcp-gateway
 
-Один шлюз для MCP-серверов и skills. Клиент `company-mcp` подключает к нему Claude Code, Codex и Cursor.
+Один шлюз для MCP-серверов и skills. `company-mcp` настраивает Claude Code, Codex и Cursor и завершается: агенты ходят в шлюз напрямую.
 
 ```
-Агент ── stdio ──> company-mcp bridge ── HTTP ──> шлюз ──> MCP-серверы
-                                                   └────── git-репозитории skills
+Агент ── HTTP + токены ──> шлюз ──> MCP-серверы
+                             └────── git-репозитории skills
 ```
 
 Нужно: Python 3.11+, git.
@@ -46,5 +46,5 @@ python -m venv $HOME\.company-mcp\venv
 ## Ограничения
 
 - У шлюза нет входа: не открывайте его дальше `127.0.0.1`.
-- Токены пользователя лежат в `~/.company-mcp/config.yaml` открытым текстом.
+- Токены лежат открытым текстом в `~/.company-mcp/config.yaml` и в настройках каждого агента.
 - Проксируются только MCP-серверы со Streamable HTTP.

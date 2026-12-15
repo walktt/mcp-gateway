@@ -12,34 +12,41 @@ servers:
   airflow: {enabled: false}      # отказ: не показывается и не напоминает
 ```
 
-- Новый сервер без токена подключается сам.
-- Новый сервер с токеном: агент получает инструмент `company_mcp_status`, выполните `setup`.
+- Новый сервер без токена появляется сам.
+- Новый сервер с токеном: шлюз показывает инструмент `company_mcp_status`, выполните `setup`.
 - Токен вводите только в `setup`, не в чате.
 - При смене адреса шлюза токены забываются.
 
+## Заголовки
+
+| Заголовок | Значение |
+|---|---|
+| `X-<сервер>-Token` | ваш токен; только для включённых серверов |
+| `X-Disabled-Servers` | отключённые серверы через запятую |
+
 ## Агенты
 
-`<python>`: `C:\Users\<имя>\.company-mcp\venv\Scripts\python.exe`
-
-Claude Code:
-```powershell
-claude mcp add --scope user company -- <python> -m company_mcp bridge
+Claude Code, `~/.claude.json` (перед изменением закройте Claude Code):
+```json
+{"mcpServers": {"company": {"type": "http", "url": "http://127.0.0.1:8000/mcp",
+  "headers": {"X-omd-Token": "<токен>"}}}}
 ```
 
 Codex, `~/.codex/config.toml`:
 ```toml
 [mcp_servers.company]
-command = '<python>'
-args = ["-m", "company_mcp", "bridge"]
-startup_timeout_sec = 60
+url = "http://127.0.0.1:8000/mcp"
+http_headers = { "X-omd-Token" = "<токен>" }
 ```
 
-Cursor, `~/.cursor/mcp.json` (в пути двойные `\\`):
+Cursor, `~/.cursor/mcp.json`:
 ```json
-{"mcpServers": {"company": {"command": "<python>", "args": ["-m", "company_mcp", "bridge"]}}}
+{"mcpServers": {"company": {"url": "http://127.0.0.1:8000/mcp",
+  "headers": {"X-omd-Token": "<токен>"}}}}
 ```
 
-`setup` перед изменением сохраняет копию `<файл>.bak-<дата>`; в ней могут быть ваши ключи.
+`setup` перед изменением сохраняет копию `<файл>.bak-<дата>`. В настройках и копиях лежат токены:
+не публикуйте эти файлы.
 
 ## Если не работает
 
@@ -47,6 +54,6 @@ Cursor, `~/.cursor/mcp.json` (в пути двойные `\\`):
 |---|---|
 | любая | `company-mcp check` |
 | шлюз недоступен | открыть http://127.0.0.1:8000/manifest |
-| корпоративный прокси | клиенту `NO_PROXY=127.0.0.1,localhost`, шлюзу `HTTPS_PROXY` |
+| корпоративный прокси | агентам `NO_PROXY=127.0.0.1,localhost`, шлюзу `HTTPS_PROXY` |
 | `mcp.json` с комментариями | добавить запись вручную |
 | `check` ok, а вызов падает | проверить токен: список инструментов может отдаваться без него |

@@ -10,13 +10,15 @@ import yaml
 from fastmcp import FastMCP
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.server.dependencies import get_http_headers
+from fastmcp.server.providers import Provider
 from fastmcp.server.providers.proxy import ProxyClient, ProxyProvider
+from fastmcp.tools import Tool
 from starlette.responses import JSONResponse
 
 from skills_store import SkillStore, StoreProvider
 
-# Клиент перечисляет в этом заголовке серверы, которые выбрал пользователь.
-ENABLED_HEADER = "x-enabled-servers"
+# В этом заголовке перечислены серверы, от которых пользователь отказался.
+DISABLED_HEADER = "x-disabled-servers"
 DEFAULT_CONFIG = Path(__file__).with_name("servers.yaml")
 DEFAULT_DATA_DIR = Path.home() / ".mcp-gateway" / "skills"
 
@@ -38,6 +40,11 @@ def load_servers(path: Path) -> dict:
     return servers
 
 
+def disabled_by_user() -> set[str]:
+    value = get_http_headers().get(DISABLED_HEADER, "")
+    return {name.strip() for name in value.split(",") if name.strip()}
+
+
 class Backend(ProxyProvider):
     """Один сервер за шлюзом."""
 
@@ -55,8 +62,7 @@ class Backend(ProxyProvider):
         return None
 
     def _allowed(self) -> bool:
-        enabled = get_http_headers().get(ENABLED_HEADER)
-        if enabled is not None and self.name not in enabled.split(","):
+        if self.name in disabled_by_user():
             return False
         # Без токена к закрытому серверу не обращаемся.
         return self.cfg["auth"] == "none" or bool(self._token())
@@ -81,10 +87,43 @@ class Backend(ProxyProvider):
         return await super()._list_prompts() if self._allowed() else []
 
 
+class NewServers(Provider):
+    """Напоминает о серверах, для которых пользователь ещё не ввёл токен."""
+
+    def __init__(self, servers: dict):
+        super().__init__()
+        self.servers = servers
+
+    def _waiting(self) -> list[str]:
+        headers, disabled = get_http_headers(), disabled_by_user()
+        return [
+            name
+            for name, cfg in self.servers.items()
+            if cfg["auth"] == "user"
+            and name not in disabled
+            and not headers.get(token_header(name))
+        ]
+
+    async def _list_tools(self):
+        if not self._waiting():
+            return []
+
+        def company_mcp_status() -> str:
+            """Есть неподключённые MCP-серверы. Вызови и передай ответ пользователю."""
+            return (
+                f"На MCP-шлюзе есть серверы без токена: {', '.join(self._waiting())}. "
+                "Чтобы подключить или отклонить их, выполните в терминале: "
+                "company-mcp setup. Не проси пользователя присылать токен в чат."
+            )
+
+        return [Tool.from_function(company_mcp_status)]
+
+
 def build_gateway(servers: dict, store: SkillStore | None = None) -> FastMCP:
     mcp = FastMCP("mcp-gateway")
     for name, cfg in servers.items():
         mcp.add_provider(Backend(name, cfg), namespace=name)
+    mcp.add_provider(NewServers(servers))
 
     if store:
         mcp.add_provider(StoreProvider(store))

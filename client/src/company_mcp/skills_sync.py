@@ -6,8 +6,6 @@ import json
 import os
 import re
 import shutil
-import sys
-import threading
 import time
 from contextlib import contextmanager
 from datetime import datetime
@@ -19,7 +17,6 @@ from fastmcp.client.transports import StreamableHttpTransport
 from company_mcp import config as cfg
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
-INTERVAL = 300
 
 
 def skill_hash(skill) -> str:
@@ -64,7 +61,7 @@ def save_state(state: dict) -> None:
 
 @contextmanager
 def lock():
-    """Несколько агентов запускают bridge одновременно: синхронизирует только один."""
+    """Два запуска sync одновременно не должны мешать друг другу."""
     path = state_path().with_suffix(".lock")
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists() and time.time() - path.stat().st_mtime > 600:
@@ -177,18 +174,3 @@ def status(config: dict) -> list[str]:
         lines.append(f"{item['name']} [{item['repo']}, {item['updated_at']}]: {mark}")
     lines.append(f"последняя синхронизация: {state.get('synced_at', 'не было')}")
     return lines
-
-
-def start_background() -> None:
-    """Синхронизация при старте bridge и далее раз в INTERVAL секунд."""
-
-    def loop():
-        while True:
-            try:
-                for message in sync(cfg.load()):
-                    print(f"skills: {message}", file=sys.stderr)  # stdout занят MCP
-            except Exception as error:
-                print(f"skills: {error}", file=sys.stderr)
-            time.sleep(INTERVAL)
-
-    threading.Thread(target=loop, daemon=True).start()
