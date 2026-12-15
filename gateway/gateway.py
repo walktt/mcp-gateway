@@ -139,6 +139,7 @@ def build_gateway(servers: dict, store: SkillStore | None = None) -> FastMCP:
                         "description": cfg.get("description", ""),
                         "auth": cfg["auth"],
                         "token_help": cfg.get("token_help", ""),
+                        "token_url": cfg.get("token_url", ""),
                     }
                     for name, cfg in servers.items()
                 ],

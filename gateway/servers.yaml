@@ -5,7 +5,8 @@
 # auth        none   - без токена
 #             user   - у каждого пользователя свой токен (спросит клиент)
 #             shared - общий токен из переменной окружения шлюза (поле token_env)
-# token_help  для auth: user - где пользователю взять токен
+# token_url   для auth: user - страница получения токена, клиент откроет её в браузере
+# token_help  для auth: user - подсказка текстом, где взять токен
 servers:
   vkusvill:
     description: "ВкусВилл: поиск товаров и ссылки на корзину"
@@ -22,6 +23,7 @@ servers:
   #   description: "OpenMetadata"
   #   url: http://openmetadata.local:8585/mcp
   #   auth: user
+  #   token_url: http://openmetadata.local:8585/   # замените на страницу выдачи токена
   #   token_help: "OpenMetadata -> профиль -> Access Token"
   #
   # internal:

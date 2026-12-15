@@ -60,8 +60,16 @@ def echo_server() -> str:
 def gateway_url():
     os.environ["TEST_SHARED_TOKEN"] = "shared-secret"
     servers = {
-        "alpha": {"url": echo_server(), "auth": "user"},
-        "beta": {"url": echo_server(), "auth": "user"},
+        "alpha": {
+            "url": echo_server(),
+            "auth": "user",
+            "token_url": "https://tokens.local/alpha",
+        },
+        "beta": {
+            "url": echo_server(),
+            "auth": "user",
+            "token_url": "https://tokens.local/beta",
+        },
         "open": {"url": echo_server(), "auth": "none"},
         "team": {"url": echo_server(), "auth": "shared", "token_env": "TEST_SHARED_TOKEN"},
         "down": {"url": "http://127.0.0.1:9/mcp", "auth": "none"},
@@ -145,13 +153,22 @@ def test_setup_asks_only_new_servers(gateway_url, tmp_path, monkeypatch, capsys)
     written = []
     monkeypatch.setattr(agents, "connect_all", lambda url, headers: written.append((url, headers)))
     monkeypatch.setattr(cli, "getpass", lambda prompt: "tok" if "alpha" in prompt else "")
-    monkeypatch.setattr("builtins.input", lambda prompt: gateway_url if "Адрес" in prompt else "")
+    opened = []
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+
+    def answer(prompt):
+        if "Адрес" in prompt:
+            return gateway_url
+        return "y" if "alpha" in prompt else ""  # на beta просто Enter
+
+    monkeypatch.setattr("builtins.input", answer)
     monkeypatch.setattr(sys, "argv", ["company-mcp", "setup"])
     cli.main()
     servers = cfg.load()["servers"]
     assert servers["alpha"] == {"enabled": True, "token": "tok"}
     assert servers["beta"] == {"enabled": False}
     assert servers["open"] == {"enabled": True}
+    assert opened == ["https://tokens.local/alpha"]  # для beta браузер не открывался
     out = capsys.readouterr().out
     assert "alpha: ok" in out and "beta: отключён" in out and "down: ОШИБКА" in out
 
@@ -163,6 +180,34 @@ def test_setup_asks_only_new_servers(gateway_url, tmp_path, monkeypatch, capsys)
     url, headers = written[-1]
     assert url == f"{gateway_url}/mcp"
     assert headers == {"X-Disabled-Servers": "beta", "X-alpha-Token": "tok"}
+
+
+@pytest.mark.parametrize("command", [["enable", "beta"], ["setup", "--reset-token", "beta"]])
+def test_explicit_token_request_opens_page_at_once(gateway_url, tmp_path, monkeypatch, command):
+    servers = {name: {"enabled": False} for name in ("alpha", "beta", "open", "team", "down")}
+    save_config(tmp_path, gateway_url, servers, monkeypatch)
+    monkeypatch.setattr(agents, "connect_all", lambda url, headers: None)
+    opened = []
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    monkeypatch.setattr(cli, "getpass", lambda prompt: "new-token")
+
+    def answer(prompt):
+        assert "Адрес" in prompt, prompt  # вопроса [y/N] быть не должно
+        return gateway_url
+
+    monkeypatch.setattr("builtins.input", answer)
+    monkeypatch.setattr(sys, "argv", ["company-mcp", *command])
+    cli.main()
+    assert opened == ["https://tokens.local/beta"]
+    assert cfg.load()["servers"]["beta"] == {"enabled": True, "token": "new-token"}
+
+
+@pytest.mark.parametrize("url", ["", "file:///etc/passwd", "calc.exe", "http://x/\x1b[2J"])
+def test_only_web_pages_are_opened(url, monkeypatch):
+    opened = []
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    cli.open_token_page(url)
+    assert opened == []
 
 
 def test_agent_configs_are_only_extended(tmp_path):

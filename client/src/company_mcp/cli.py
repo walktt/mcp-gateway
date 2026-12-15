@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import webbrowser
 from getpass import getpass
 
 import httpx
@@ -19,14 +20,34 @@ def manifest_or_exit(url: str) -> list[dict]:
         raise SystemExit(f"Шлюз {url} недоступен: {error}")
 
 
+def open_token_page(url: str) -> None:
+    """Открывает страницу получения токена. Только веб-адреса: ссылка приходит от шлюза."""
+    if not url:
+        return
+    if not url.startswith(("http://", "https://")) or not url.isprintable():
+        print(f"  Ссылка не открыта, нужен адрес http или https: {url!r}")
+        return
+    print(f"  Открываю страницу: {url}")
+    webbrowser.open(url)
+
+
+def ask_token(server: dict) -> dict:
+    """Ждёт токен. Пустой ввод означает отказ."""
+    if server["token_help"]:
+        print(f"  Подсказка: {server['token_help']}")
+    open_token_page(server.get("token_url", ""))
+    token = getpass(f"  {server['name']}: токен (ввод скрыт, Enter - не подключать): ").strip()
+    return {"enabled": True, "token": token} if token else {"enabled": False}
+
+
 def ask_server(server: dict) -> dict:
-    """Спрашивает пользователя про один сервер. Пустой токен означает отказ."""
+    """Спрашивает пользователя про новый сервер."""
     title = f"{server['name']} ({server['description']})"
     if server["auth"] == "user":
-        if server["token_help"]:
-            print(f"  Где взять токен: {server['token_help']}")
-        token = getpass(f"  {title}: личный токен (Enter - не подключать): ").strip()
-        return {"enabled": True, "token": token} if token else {"enabled": False}
+        answer = input(f"  {title}: ввести токен? [y/N]: ").strip().lower()
+        if answer not in ("y", "yes", "д", "да"):
+            return {"enabled": False}
+        return ask_token(server)
     answer = input(f"  {title}: подключить? [Y/n]: ").strip().lower()
     return {"enabled": answer not in ("n", "no", "н", "нет")}
 
@@ -53,7 +74,7 @@ def setup(args) -> None:
         server = next((s for s in manifest if s["name"] == args.reset_token), None)
         if not server or server["auth"] != "user":
             raise SystemExit(f"{args.reset_token}: такого сервера с личным токеном нет")
-        config["servers"][server["name"]] = ask_server(server)
+        config["servers"][server["name"]] = ask_token(server)
 
     for server in manifest:
         if cfg.state(server, config["servers"].get(server["name"])) == "new":
@@ -129,7 +150,7 @@ def set_enabled(name: str, enabled: bool) -> None:
     entry = config["servers"].get(name) or {}
     entry["enabled"] = enabled
     if enabled and server["auth"] == "user" and not entry.get("token"):
-        entry = ask_server(server)
+        entry = ask_token(server)
     config["servers"][name] = entry
     cfg.save(config)
     connect_agents(config)
