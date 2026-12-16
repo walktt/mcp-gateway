@@ -1,16 +1,16 @@
 # Skills
 
-`git-репозитории → шлюз → company-mcp sync → папки агентов`
+`git repositories → gateway → company-mcp sync → agent folders`
 
-## Добавить репозиторий
+## Add a repository
 
-1. Создайте в GitLab deploy token с правом `read_repository`.
-2. Добавьте в `gateway/servers.yaml`:
+1. In GitLab, create a deploy token with the `read_repository` scope.
+2. Add to `gateway/servers.yaml`:
    ```yaml
    skills:
      interval: 300
      repos:
-       - name: data                  # латиница, цифры, дефис
+       - name: data                  # Latin letters, digits, hyphen
          url: https://gitlab.company.local/data/skills.git
          branch: main
          path: skills
@@ -18,59 +18,59 @@
          token_env: DATA_SKILLS_TOKEN
          max_mb: 100
    ```
-3. Задайте токен и запустите шлюз (PowerShell):
+3. Set the token and start the gateway (PowerShell):
    ```powershell
-   $env:DATA_SKILLS_TOKEN = "<токен>"
+   $env:DATA_SKILLS_TOKEN = "<token>"
    .venv\Scripts\python gateway\gateway.py
    ```
 
-Без GitLab: `url: file:///D:/путь/к/репозиторию`, без `username` и `token_env`.
+Without GitLab: `url: file:///D:/path/to/repository`, no `username` or `token_env`.
 
-## Формат skill
+## Skill format
 
-`<path>/<имя>/SKILL.md`:
+`<path>/<name>/SKILL.md`:
 
 ```markdown
 ---
-name: имя            # совпадает с папкой: a-z, 0-9, дефис
-description: Что делает и когда применять.
+name: name            # same as the folder: a-z, 0-9, hyphen
+description: What it does and when to use it.
 ---
-Инструкции.
+Instructions.
 ```
 
-## Правила шлюза
+## Gateway rules
 
-| Ситуация | Поведение |
+| Situation | Behavior |
 |---|---|
-| нет нового коммита | ничего не скачивается |
-| ошибка в skill | остаётся его прошлая версия; нового с ошибкой нет |
-| репозиторий недоступен или больше `max_mb` | остаётся прошлая копия |
-| одинаковые имена | берётся репозиторий выше в списке |
-| репозиторий убран из списка | его копия удаляется |
-| симлинк в skill | skill отклоняется |
+| no new commit | nothing is downloaded |
+| error in a skill | its previous version stays; the broken new one is not published |
+| repository unreachable or larger than `max_mb` | the previous copy stays |
+| duplicate names | the repository higher in the list wins |
+| repository removed from the list | its copy is deleted |
+| symlink in a skill | the skill is rejected |
 
-- Копии лежат в `~/.mcp-gateway/skills` (ключ `--data-dir`), только последняя версия, без истории.
-- `max_mb` проверяется после скачивания: временно место всё равно занимается.
-- Причины ошибок пишутся в окно шлюза.
-- Все пользователи шлюза видят все skills. Не подключайте закрытые репозитории.
+- Copies live in `~/.mcp-gateway/skills` (`--data-dir`), latest version only, no history.
+- `max_mb` is checked after the download, so the space is used temporarily anyway.
+- Error reasons are printed in the gateway window.
+- All gateway users see all skills. Do not connect private repositories.
 
-## У пользователя
+## On the user's side
 
-| Что | Как |
+| What | How |
 |---|---|
-| обновить | вручную: `company-mcp sync` (`setup` делает это сам) |
-| посмотреть состояние | `company-mcp check` |
-| увидеть новое в агенте | начните новую сессию |
+| update | manually: `company-mcp sync` (`setup` runs it too) |
+| see the state | `company-mcp check` |
+| see new skills in an agent | start a new session |
 
-Папки: `~/.agents/skills` (Codex и Cursor), `~/.claude/skills` (Claude Code).
-Изменить: в `~/.company-mcp/config.yaml` список `skills_targets` (пустой список отключает копирование).
+Folders: `~/.agents/skills` (Codex and Cursor), `~/.claude/skills` (Claude Code).
+To change them: the `skills_targets` list in `~/.company-mcp/config.yaml` (an empty list turns copying off).
 
-- Клиент меняет и удаляет только те skills, которые поставил сам. Не редактируйте их: правки пропадут.
-- Ваш skill с таким же именем не перезаписывается.
-- Если часть репозиториев на шлюзе ни разу не скачалась, клиент ничего не удаляет.
+- The client changes and deletes only the skills it installed itself. Do not edit them: edits are lost.
+- Your own skill with the same name is not overwritten.
+- If some repositories on the gateway have never been downloaded, the client deletes nothing.
 
-## Не проверено на живых агентах
+## Not verified with live agents
 
-- Cursor читает и `~/.claude/skills`: при Claude Code вместе с Codex/Cursor skills могут задвоиться.
-- Claude Code может получать skills и напрямую из шлюза, и из папки. Если задвоились,
-  уберите `~/.claude/skills` из `skills_targets`.
+- Cursor also reads `~/.claude/skills`: with Claude Code plus Codex/Cursor, skills may appear twice.
+- Claude Code may get skills both directly from the gateway and from the folder. If they appear twice,
+  remove `~/.claude/skills` from `skills_targets`.

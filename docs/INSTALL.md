@@ -1,8 +1,8 @@
-# Клиент company-mcp
+# company-mcp client
 
-Нужен Python 3.11+. Ставится в отдельное окружение.
+Requires Python 3.11+. Install it in a separate environment.
 
-## Установка из папки репозитория
+## Install from the repository folder
 
 ```powershell
 python -m venv $HOME\.company-mcp\venv
@@ -10,25 +10,25 @@ python -m venv $HOME\.company-mcp\venv
 & $HOME\.company-mcp\venv\Scripts\company-mcp setup
 ```
 
-Linux и macOS: исполняемые файлы в `venv/bin/`.
+Linux and macOS: the executables are in `venv/bin/`.
 
-## Установка из Nexus
+## Install from Nexus
 
-Вместо `.\client`:
+Instead of `.\client`:
 
 ```powershell
 & $HOME\.company-mcp\venv\Scripts\pip install company-mcp --index-url https://<nexus>/repository/<pypi-group>/simple
 ```
 
-Только `--index-url`: с `--extra-index-url` может установиться чужой пакет с публичного PyPI.
+Use `--index-url` only: with `--extra-index-url` a foreign package from public PyPI may be installed.
 
-## Обновление
+## Update
 
-Та же команда `pip install` с `--upgrade`, затем `company-mcp setup`.
+The same `pip install` command with `--upgrade`, then `company-mcp setup`.
 
-## Публикация в Nexus
+## Publish to Nexus
 
-Увеличьте `version` в `client/pyproject.toml`, затем:
+Increase `version` in `client/pyproject.toml`, then:
 
 ```powershell
 pip install build twine
@@ -36,20 +36,20 @@ python -m build client
 twine upload --repository-url https://<nexus>/repository/<pypi-hosted>/ client/dist/*
 ```
 
-## Команды
+## Commands
 
-`& $HOME\.company-mcp\venv\Scripts\company-mcp <команда>`
+`& $HOME\.company-mcp\venv\Scripts\company-mcp <command>`
 
-| Команда | Действие |
+| Command | Action |
 |---|---|
-| `setup` | адрес шлюза, токены, настройки агентов, skills, проверка |
-| `setup --reset-token <сервер>` | заменить токен |
-| `enable <сервер>`, `disable <сервер>` | включить или отключить |
-| `sync` | обновить skills |
-| `check` | состояние серверов и skills |
+| `setup` | gateway address, tokens, agent configs, skills, check |
+| `setup --reset-token <server>` | replace a token |
+| `enable <server>`, `disable <server>` | enable or disable a server |
+| `sync` | update skills |
+| `check` | state of servers and skills |
 
-`setup` про каждый новый сервер с личным токеном спрашивает `[y/N]`. При `y` открывает страницу получения
-токена (если она задана на шлюзе) и ждёт ввод. `enable` и `--reset-token` открывают её сразу.
+For each new server with a personal token, `setup` asks `[y/N]`. On `y` it opens the token page
+(if the gateway defines one) and waits for the token. `enable` and `--reset-token` open it right away.
 
-Клиент запускается только по этим командам и постоянно не работает.
-`setup`, `enable` и `disable` переписывают настройки агентов; после них перезапустите агентов.
+The client runs only on these commands and does not stay resident.
+`setup`, `enable` and `disable` rewrite the agent configs; restart the agents afterwards.

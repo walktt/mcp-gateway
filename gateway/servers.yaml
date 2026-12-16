@@ -1,46 +1,46 @@
-# Список MCP-серверов за шлюзом. Новый сервер: добавить блок, закоммитить, перезапустить шлюз.
+# MCP servers behind the gateway. New server: add a block, commit, restart the gateway.
 #
-# name        только латиница, цифры и дефис; станет префиксом инструментов (name_tool)
-# url         адрес MCP-сервера (Streamable HTTP)
-# auth        none   - без токена
-#             user   - у каждого пользователя свой токен (спросит клиент)
-#             shared - общий токен из переменной окружения шлюза (поле token_env)
-# token_url   для auth: user - страница получения токена, клиент откроет её в браузере
-# token_help  для auth: user - подсказка текстом, где взять токен
+# name        Latin letters, digits and hyphen only; becomes the tool prefix (name_tool)
+# url         MCP server address (Streamable HTTP)
+# auth        none   - no token
+#             user   - every user has a personal token (the client asks for it)
+#             shared - one shared token from a gateway environment variable (field token_env)
+# token_url   for auth: user - page where the token is issued; the client opens it in a browser
+# token_help  for auth: user - text hint on where to get the token
 servers:
   vkusvill:
-    description: "ВкусВилл: поиск товаров и ссылки на корзину"
+    description: "VkusVill: product search and cart links"
     url: https://mcp.vkusvill.ru/mcp
     auth: none
 
   deepwiki:
-    description: "DeepWiki: документация публичных GitHub-репозиториев"
+    description: "DeepWiki: documentation of public GitHub repositories"
     url: https://mcp.deepwiki.com/mcp
     auth: none
 
-  # Примеры на будущее:
+  # Examples for the future:
   # omd:
   #   description: "OpenMetadata"
   #   url: http://openmetadata.local:8585/mcp
   #   auth: user
-  #   token_url: http://openmetadata.local:8585/   # замените на страницу выдачи токена
-  #   token_help: "OpenMetadata -> профиль -> Access Token"
+  #   token_url: http://openmetadata.local:8585/   # replace with the token issuing page
+  #   token_help: "OpenMetadata -> profile -> Access Token"
   #
   # internal:
-  #   description: "Внутренний сервис"
+  #   description: "Internal service"
   #   url: http://internal.local/mcp
   #   auth: shared
   #   token_env: INTERNAL_MCP_TOKEN
 
-# Skills из git-репозиториев (подробности: docs/SKILLS.md)
+# Skills from git repositories (details: docs/SKILLS.md)
 skills:
-  interval: 300        # как часто проверять обновления, секунд
+  interval: 300        # how often to check for updates, seconds
   repos: []
   # repos:
-  #   - name: data     # латиница, цифры, дефис
+  #   - name: data     # Latin letters, digits, hyphen
   #     url: https://gitlab.company.local/data/skills.git
   #     branch: main
-  #     path: skills   # папка со skills внутри репозитория
+  #     path: skills   # folder with skills inside the repository
   #     username: gitlab+deploy-token-1
-  #     token_env: DATA_SKILLS_TOKEN   # deploy token с правом read_repository
+  #     token_env: DATA_SKILLS_TOKEN   # deploy token with the read_repository scope
   #     max_mb: 100

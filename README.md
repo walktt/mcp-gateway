@@ -1,50 +1,51 @@
 # mcp-gateway
 
-Один шлюз для MCP-серверов и skills. `company-mcp` настраивает Claude Code, Codex и Cursor и завершается: агенты ходят в шлюз напрямую.
+One gateway for MCP servers and skills. `company-mcp` configures Claude Code, Codex and Cursor, then exits: agents talk to the gateway directly.
 
 ```
-Агент ── HTTP + токены ──> шлюз ──> MCP-серверы
-                             └────── git-репозитории skills
+Agent ── HTTP + tokens ──> gateway ──> MCP servers
+                             └────── git repositories with skills
 ```
 
-Нужно: Python 3.11+, git.
+Requires: Python 3.11+, git.
 
-## Запуск (PowerShell, из папки проекта)
+## Run (PowerShell, from the project folder)
 
-Окно 1, шлюз:
+Window 1, gateway:
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install .\gateway
 .venv\Scripts\python gateway\gateway.py
 ```
 
-Окно 2, клиент:
+Window 2, client:
 ```powershell
 python -m venv $HOME\.company-mcp\venv
 & $HOME\.company-mcp\venv\Scripts\pip install .\client
 & $HOME\.company-mcp\venv\Scripts\company-mcp setup
 ```
 
-То же скриптами: `start-gateway.ps1`, `install.ps1`.
+The same with scripts: `start-gateway.ps1`, `install.ps1`.
 
-## Задачи
+## Tasks
 
-| Задача | Где |
+| Task | Where |
 |---|---|
-| добавить MCP-сервер | `gateway/servers.yaml`, перезапустить шлюз |
-| добавить репозиторий skills | [docs/SKILLS.md](docs/SKILLS.md) |
-| установить или обновить клиента | [docs/INSTALL.md](docs/INSTALL.md) |
-| токены и ручное подключение | [docs/CONNECT.md](docs/CONNECT.md) |
+| add an MCP server | `gateway/servers.yaml`, restart the gateway |
+| add a skills repository | [docs/SKILLS.md](docs/SKILLS.md) |
+| install or update the client | [docs/INSTALL.md](docs/INSTALL.md) |
+| tokens and manual setup | [docs/CONNECT.md](docs/CONNECT.md) |
 
-## Тесты
+## Tests
 
 ```powershell
 .venv\Scripts\pip install .\gateway .\client pytest
 .venv\Scripts\python -m pytest tests
 ```
 
-## Ограничения
+## Limitations
 
-- У шлюза нет входа: не открывайте его дальше `127.0.0.1`.
-- Токены лежат открытым текстом в `~/.company-mcp/config.yaml` и в настройках каждого агента.
-- Проксируются только MCP-серверы со Streamable HTTP.
+- The gateway has no login: do not expose it beyond `127.0.0.1`.
+- Tokens are stored in plain text in `~/.company-mcp/config.yaml` and in each agent's config.
+- Only MCP servers with Streamable HTTP can be proxied.
+- Client messages (prompts and output) are in Russian.
